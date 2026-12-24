@@ -75,3 +75,21 @@ def test_gate_validity_rejects_invalid_or_unestimable_inputs(case):
 def test_paired_bootstrap_rejects_unpaired_shapes():
     with pytest.raises(ValueError, match='same shape'):
         paired_subject_bootstrap([0, 1], [.2], [.3, .8], lambda y, p: float(np.mean(p)), n_resamples=16)
+
+
+def test_paired_bootstrap_preserves_a_fixed_within_subject_difference():
+    labels = [0, 1, 0, 1, 0, 1, 0, 1]
+    reference = np.arange(len(labels)) / 16
+    candidate = reference + 0.125
+
+    result = paired_subject_bootstrap(
+        labels, reference, candidate, lambda y, p: float(np.mean(p)),
+        seed=42, n_resamples=64,
+    )
+
+    # Every retained draw must preserve the fixed offset. Independent
+    # resampling of the two models would introduce spurious uncertainty.
+    assert result['valid_resamples'] > 0
+    assert result['difference'] == pytest.approx(0.125)
+    assert result['ci_low'] == pytest.approx(0.125)
+    assert result['ci_high'] == pytest.approx(0.125)
